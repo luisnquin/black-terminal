@@ -70,14 +70,33 @@ in
     options.shared.git = gitOptions;
 
     config = mkIf cfg.enable {
+      assertions = [
+        {
+          assertion = cfg.signing.format != "ssh" || cfg.signing.key != null;
+          message = "shared.git.signing.key must be set when format is ssh";
+        }
+      ];
+
       programs.git = {
         enable = true;
 
-        signing = {
-          signByDefault = isLinux;
-          key = null;
-          signer = lib.getExe pkgs.gnupg;
-        };
+        signing =
+          {
+            signByDefault = isLinux;
+            inherit (cfg.signing) format;
+          }
+          // (
+            if cfg.signing.format == "ssh"
+            then {
+              key = "key::${cfg.signing.key}";
+              signer = lib.getExe' pkgs.openssh "ssh-keygen";
+              allowedSigners = "${cfg.user.email} namespaces=\"git\" ${cfg.signing.key}";
+            }
+            else {
+              inherit (cfg.signing) key;
+              signer = lib.getExe pkgs.gnupg;
+            }
+          );
 
         ignores = [
           "**/.cache/"

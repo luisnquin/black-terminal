@@ -15,6 +15,12 @@ in
         default = null;
         description = "Custom ASCII art rendered by Macchina.";
       };
+
+      interface = mkOption {
+        type = types.str;
+        default = "wlan0";
+        description = "Network interface for the LocalIP readout.";
+      };
     };
 
     config = mkIf cfg.enable {
@@ -22,7 +28,7 @@ in
         enable = true;
 
         settings = {
-          interface = "wlan0";
+          inherit (cfg) interface;
           long_uptime = true;
           long_shell = false;
           long_kernel = false;

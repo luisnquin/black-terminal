@@ -147,7 +147,6 @@ in {
 
     home.packages = [
       tmuxDaemons
-      apps.paneBreathStatus
       apps.gitStatus
     ];
   };

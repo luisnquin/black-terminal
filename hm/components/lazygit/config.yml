@@ -24,7 +24,8 @@ git:
       useConfig: false
       type: rawGit
   parseEmoji: false
-  skipHookPrefix: WIP
+  skipHookPrefixes:
+    - WIP
   allBranchesLogCmds:
     - git log --graph --all --color=always --abbrev-commit --decorate --date=relative  --pretty=medium
 gui:

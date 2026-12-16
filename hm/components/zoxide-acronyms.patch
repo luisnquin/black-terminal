@@ -1,8 +1,6 @@
-diff --git a/build.rs b/build.rs
-index 7b3a60fb1..66a63e434 100644
 --- a/build.rs
 +++ b/build.rs
-@@ -12,6 +12,7 @@ use cmd::Cmd;
+@@ -14,6 +14,7 @@
  fn main() -> io::Result<()> {
      // Since we are generating completions in the package directory, we need to
      // set this so that Cargo doesn't rebuild every time.
@@ -10,14 +8,12 @@ index 7b3a60fb1..66a63e434 100644
      println!("cargo:rerun-if-changed=build.rs");
      println!("cargo:rerun-if-changed=src/");
      println!("cargo:rerun-if-changed=templates/");
-diff --git a/src/db/stream.rs b/src/db/stream.rs
-index 24c84e0a1..84f56c40e 100644
 --- a/src/db/stream.rs
 +++ b/src/db/stream.rs
-@@ -53,6 +53,30 @@ impl<'a> Stream<'a> {
-         None
-     }
+@@ -56,6 +56,30 @@
+ }
  
+ impl Stream<'_, '_> {
 +    fn match_acronym(&self, path: &str, keywords_last: &str, keywords: &[String]) -> bool {
 +        let basename = match path.rsplit(path::is_separator).next() {
 +            Some(name) => name,
@@ -45,7 +41,7 @@ index 24c84e0a1..84f56c40e 100644
      fn filter_by_base_dir(&self, path: &str) -> bool {
          match &self.options.base_dir {
              Some(base_dir) => Path::new(path).starts_with(base_dir),
-@@ -83,22 +107,26 @@ impl<'a> Stream<'a> {
+@@ -86,22 +110,26 @@
              None => return true,
          };
  
@@ -84,10 +80,17 @@ index 24c84e0a1..84f56c40e 100644
              }
          }
  
-@@ -208,4 +236,40 @@ mod tests {
-         let stream = Stream::new(db, options);
-         assert_eq!(is_match, stream.filter_by_keywords(path));
-     }
+@@ -200,6 +228,52 @@
+         let db = &mut Database {
+             path: PathBuf::new(),
+             dirs: Vec::new(),
++            dirty: false,
++            exclude_dirs: Vec::new(),
++        };
++        let options = StreamOptions::new(0).with_keywords(keywords.iter());
++        let stream = Stream { db, idxs: (0..0).rev(), options };
++        assert_eq!(is_match, stream.filter_by_keywords(path));
++    }
 +
 +    #[rstest]
 +    #[case(&["hick"], "/home/bachman/Documents/hooli-interactive-computer-keyboard", true)]
@@ -100,9 +103,14 @@ index 24c84e0a1..84f56c40e 100644
 +    #[case(&["abc"], "/home/bachman/Documents/a-b-c", true)] // Short words
 +    #[case(&["abc"], "/home/bachman/Documents/a-b", false)] // Partial match
 +    fn acronym_match(#[case] keywords: &[&str], #[case] path: &str, #[case] is_match: bool) {
-+        let db = &mut Database::new(PathBuf::new(), Vec::new(), |_| Vec::new(), false);
++        let db = &mut Database {
++            path: PathBuf::new(),
++            dirs: Vec::new(),
++            dirty: false,
++            exclude_dirs: Vec::new(),
++        };
 +        let options = StreamOptions::new(0).with_keywords(keywords.iter());
-+        let stream = Stream::new(db, options);
++        let stream = Stream { db, idxs: (0..0).rev(), options };
 +        let last_keyword = keywords.last().unwrap();
 +        let other_keywords: Vec<String> =
 +            keywords[..keywords.len() - 1].iter().map(|&s| s.to_string()).collect();
@@ -119,9 +127,9 @@ index 24c84e0a1..84f56c40e 100644
 +        #[case] path: &str,
 +        #[case] is_match: bool,
 +    ) {
-+        let db = &mut Database::new(PathBuf::new(), Vec::new(), |_| Vec::new(), false);
-+        let options = StreamOptions::new(0).with_keywords(keywords.iter());
-+        let stream = Stream::new(db, options);
-+        assert_eq!(is_match, stream.filter_by_keywords(path));
-+    }
- }
++        let db = &mut Database {
++            path: PathBuf::new(),
++            dirs: Vec::new(),
+             dirty: false,
+             exclude_dirs: Vec::new(),
+         };

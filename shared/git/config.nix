@@ -37,6 +37,7 @@
   diff = {
     algorithm = "histogram";
     colorMoved = "zebra";
+    ignoreSubmodules = "all";
   };
   merge.conflictStyle = "zdiff3";
   push = {

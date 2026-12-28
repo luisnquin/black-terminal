@@ -738,9 +738,9 @@ my @POLICIES = (
             "A TODO, FIXME, HACK, \"for now\" or workaround comment marks a known",
             "gap that nobody tracks.",
             "",
-            "Fix it now if it is in scope. Otherwise record it with the techdebt-mcp",
-            "server or as an issue, and put the link or key (ABC-123, #123) in the",
-            "comment. For an upstream workaround, link the upstream issue.",
+            "Fix it now if it is in scope. Otherwise record it as an issue and put the",
+            "link or key (ABC-123, #123) in the comment. For an upstream workaround,",
+            "link the upstream issue.",
         ],
     },
 );

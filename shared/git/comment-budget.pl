@@ -92,10 +92,10 @@ if ($MODE eq 'post-commit') {
     $is_amend = 1 if (git('reflog', '-1', '--format=%gs') // '') =~ /^commit \(amend\)/;
 } elsif ($MODE eq 'worktree') {
     $diff = git('diff', 'HEAD', '--unified=0', '--no-color', '--no-ext-diff',
-                '--diff-filter=ACMR', '-M') // '';
+                '--diff-filter=ACDMR', '-M') // '';
 } else {
     $diff = git('diff', '--cached', '--unified=0', '--no-color', '--no-ext-diff',
-                '--diff-filter=ACMR', '-M') // '';
+                '--diff-filter=ACDMR', '-M') // '';
 }
 
 my $C_LIKE  = {line => ['//'], block => [['/*', '*/']]};
@@ -359,13 +359,13 @@ my @lines = split /\n/, $diff, -1;
 for (my $k = 0; $k <= $#lines; $k++) {
     my $raw = $lines[$k];
 
-    if ($raw =~ m{^--- (?:a/)?(.+)$} && $k < $#lines && $lines[$k + 1] =~ m{^\+\+\+ (?:b/)?(.+)$}) {
-        my $old = $1;
+    my ($old) = $raw =~ m{^--- (?:a/)?(.+)$};
+    my ($new) = defined $old && $k < $#lines ? $lines[$k + 1] =~ m{^\+\+\+ (?:b/)?(.+)$} : ();
+    if (defined $new) {
         $k++;
-        $lines[$k] =~ m{^\+\+\+ (?:b/)?(.+)$};
-        $file = $1 eq '/dev/null' ? undef : $1;
-        $lang = defined $file ? lang_for($file) : undef;
-        $old_of{$file} = $old eq '/dev/null' ? undef : $old if defined $file;
+        $file = $new eq '/dev/null' ? $old : $new;
+        $lang = lang_for($file);
+        $old_of{$file} = $old eq '/dev/null' ? undef : $old;
         ($lineno, $oldno) = (undef, undef);
         next;
     }
@@ -414,7 +414,11 @@ sub classify_side {
     }
 }
 
-my (@added, %reworded);
+sub is_comment { return $_[0]{kind} eq 'comment' || $_[0]{kind} eq 'code+comment' }
+
+sub comment_text { return $_[0]{tail} =~ s/^\s+|\s+$//gr }
+
+my (@added, %credit, %gone_from);
 
 for my $path (@files) {
     $lang = lang_for($path);
@@ -427,9 +431,26 @@ for my $path (@files) {
 
     classify_side($old_of{$path} // $path, $lang, 'old', $gone);
     for my $entry (@$gone) {
-        $reworded{$entry->{hunk}}++
-            if $entry->{kind} eq 'comment' || $entry->{kind} eq 'code+comment';
+        next unless is_comment($entry);
+        $credit{$entry->{hunk}}++;
+        push @{$gone_from{comment_text($entry)}}, $entry->{hunk};
     }
+}
+
+# A removed comment pays for any comment in its own hunk, but elsewhere only
+# for the same text, so a deletion cannot fund new prose in another file.
+my @comments = grep { is_comment($_) } @added;
+for my $entry (@comments) {
+    next unless $credit{$entry->{hunk}};
+    $credit{$entry->{hunk}}--;
+    $entry->{paid} = 1;
+}
+for my $entry (grep { !$_->{paid} } @comments) {
+    my $hunks = $gone_from{comment_text($entry)} or next;
+    shift @$hunks while @$hunks && !$credit{$hunks->[0]};
+    next unless @$hunks;
+    $credit{shift @$hunks}--;
+    $entry->{paid} = 1;
 }
 
 my %tally;
@@ -440,10 +461,7 @@ for my $entry (@added) {
     my $t = $tally{$entry->{profile}} ||= {code => 0, comment => 0, blocks => []};
     $t->{code}++ if $kind eq 'code' || $kind eq 'code+comment';
 
-    if (($kind eq 'comment' || $kind eq 'code+comment') && $reworded{$entry->{hunk}}) {
-        $reworded{$entry->{hunk}}--;
-        $kind = $kind eq 'comment' ? 'rewrite' : 'code';
-    }
+    $kind = $kind eq 'comment' ? 'rewrite' : 'code' if $entry->{paid};
     $t->{comment}++ if $kind eq 'comment' || $kind eq 'code+comment';
 
     if ($kind eq 'rewrite') {

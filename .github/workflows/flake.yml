@@ -9,6 +9,9 @@ jobs:
       - name: Code checkout
         uses: actions/checkout@v6
 
+      - name: Test the git hooks
+        run: prove shared/git/t
+
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
 

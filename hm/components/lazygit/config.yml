@@ -228,5 +228,4 @@ refresher:
   fetchInterval: 30
   refreshInterval: 5
 update:
-  days: 14
-  method: prompt
+  method: never

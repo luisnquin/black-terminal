@@ -7,7 +7,12 @@
   cfg = config.shared.tmux;
   inherit (lib) mkEnableOption mkOption types mkIf optionalString concatStringsSep concatMapStrings filter;
 
-  autoStartSkipGuard = concatMapStrings (v: " && -z \"\${${v}:-}\"") cfg.autoStartSkipEnv;
+  autoStartSkipGuard = concatMapStrings (v: " && -z \"\${${v}:-}\"") cfg.autoStart.skipEnv;
+
+  reusableSession =
+    lib.foldl (acc: name: "#{&&:${acc},#{!=:#{session_name},${name}}}")
+    "#{==:#{session_attached},0}"
+    cfg.autoStart.ignoreSessions;
 
   apps = import ./apps.nix {inherit pkgs;};
   tmuxDaemons = pkgs.callPackage ./daemons {};
@@ -38,17 +43,26 @@ in {
   options.shared.tmux = {
     enable = mkEnableOption "Shared tmux configuration";
 
-    autoStart = mkOption {
-      type = types.bool;
-      default = true;
-      description = "Exec tmux from interactive zsh startup. Disable when the terminal emulator launches tmux itself.";
-    };
+    autoStart = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Exec tmux from interactive zsh startup, reusing a detached session when one exists. Disable when the terminal emulator launches tmux itself.";
+      };
 
-    autoStartSkipEnv = mkOption {
-      type = types.listOf types.str;
-      default = [];
-      example = ["HERDR_ENV" "SSH_CONNECTION"];
-      description = "Env vars that suppress autostart when set, e.g. when another multiplexer or an SSH-side launcher owns the shell.";
+      skipEnv = mkOption {
+        type = types.listOf types.str;
+        default = [];
+        example = ["HERDR_ENV" "SSH_CONNECTION"];
+        description = "Env vars that suppress autostart when set, e.g. when another multiplexer or an SSH-side launcher owns the shell.";
+      };
+
+      ignoreSessions = mkOption {
+        type = types.listOf (types.strMatching "[A-Za-z0-9_-]+");
+        default = [];
+        example = ["scratch"];
+        description = "Session names autostart never attaches to, e.g. one owned by a dropdown terminal.";
+      };
     };
 
     status = mkOption {
@@ -138,9 +152,14 @@ in {
           fi
         ''
       ))
-      (lib.mkIf cfg.autoStart (lib.mkOrder 500 ''
+      (lib.mkIf cfg.autoStart.enable (lib.mkOrder 500 ''
         if [[ -z "$TMUX"${autoStartSkipGuard} && "$TERM_PROGRAM" != "vscode" && "$USER" != "root" ]]; then
-          exec ${lib.getExe pkgs.tmux}
+          orphan=$(${lib.getExe pkgs.tmux} list-sessions -f '${reusableSession}' -F '#{session_name}' 2>/dev/null | head -1)
+          if [[ -n "$orphan" ]]; then
+            exec ${lib.getExe pkgs.tmux} attach-session -t "$orphan"
+          else
+            exec ${lib.getExe pkgs.tmux} new-session
+          fi
         fi
       ''))
     ];
